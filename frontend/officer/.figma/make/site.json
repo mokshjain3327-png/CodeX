@@ -1,0 +1,10 @@
+{
+  "description": "Helps government welfare officers track scholarship and PM-KISAN applications, identify recurring issues, and investigate delays for faster case resolution.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
