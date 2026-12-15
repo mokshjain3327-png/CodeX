@@ -25,6 +25,9 @@ export function RootCausePage() {
     recurrenceConfig,
     setRecurrenceConfig,
     dataMode,
+    isApiDataUnavailable,
+    refresh,
+    switchDataMode,
     loadDemoData,
     openCase,
     openNoticeForCluster,
@@ -98,13 +101,15 @@ export function RootCausePage() {
 
         <div className="flex flex-wrap gap-2 text-xs">
           <span className="rounded-xl border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700">
-            Clusters: <strong>{filteredClusters.length}</strong>
+            Clusters: <strong>{isApiDataUnavailable ? "—" : filteredClusters.length}</strong>
           </span>
           <span className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 font-semibold text-blue-800">
-            Distinct affected apps: <strong>{totalDistinctAffectedAllClusters}</strong>
+            Distinct affected apps:{" "}
+            <strong>{isApiDataUnavailable ? "—" : totalDistinctAffectedAllClusters}</strong>
           </span>
           <span className="rounded-xl border border-orange-200 bg-orange-50 px-3 py-2 font-semibold text-orange-800">
-            Return events: <strong>{totalReturnEventsAllClusters}</strong>
+            Return events:{" "}
+            <strong>{isApiDataUnavailable ? "—" : totalReturnEventsAllClusters}</strong>
           </span>
         </div>
       </div>
@@ -240,7 +245,25 @@ export function RootCausePage() {
         </div>
       </Card>
 
-      {filteredClusters.length === 0 ? (
+      {isApiDataUnavailable ? (
+        <Card>
+          <EmptyState
+            icon={FileSearch}
+            title="Backend data unavailable"
+            description="Root-cause clusters could not be computed because the backend request failed. Retry refresh or switch to Demo Mode."
+            action={
+              <>
+                <button onClick={() => void refresh()} className="secondary-button">
+                  Retry
+                </button>
+                <button onClick={() => switchDataMode("demo")} className="primary-button">
+                  Switch to Demo Mode
+                </button>
+              </>
+            }
+          />
+        </Card>
+      ) : filteredClusters.length === 0 ? (
         <Card>
           <EmptyState
             icon={FileSearch}

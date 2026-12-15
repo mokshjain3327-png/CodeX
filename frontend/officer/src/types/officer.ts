@@ -240,6 +240,7 @@ export interface WorkspaceSnapshot {
   auditEvents: AuditEvent[];
   notices: InstituteNotice[];
   capabilities: CapabilitiesConfig;
+  noticeFetchError?: string | null;
   backendProvidedAt?: string;
 }
 

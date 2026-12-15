@@ -8,15 +8,21 @@ import type {
   WorkspaceSnapshot,
 } from "@/types/officer";
 
+export type ServiceErrorCode =
+  | "NOT_CONFIGURED"
+  | "NETWORK"
+  | "TIMEOUT"
+  | "HTTP"
+  | "INVALID_RESPONSE"
+  | "VALIDATION"
+  | "UNSUPPORTED"
+  | "ABORTED";
+
 export class ServiceError extends Error {
-  readonly code: "NOT_CONFIGURED" | "NETWORK" | "HTTP" | "VALIDATION" | "UNSUPPORTED" | "ABORTED";
+  readonly code: ServiceErrorCode;
   readonly status?: number;
 
-  constructor(
-    message: string,
-    code: "NOT_CONFIGURED" | "NETWORK" | "HTTP" | "VALIDATION" | "UNSUPPORTED" | "ABORTED",
-    status?: number,
-  ) {
+  constructor(message: string, code: ServiceErrorCode, status?: number) {
     super(message);
     this.name = "ServiceError";
     this.code = code;

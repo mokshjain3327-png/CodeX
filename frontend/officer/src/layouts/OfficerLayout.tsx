@@ -43,9 +43,12 @@ export function OfficerLayout({ children }: { children: React.ReactNode }) {
     dataMode,
     switchDataMode,
     loadState,
+    isOnline,
     error,
+    noticeFetchError,
     isStale,
     lastRefreshedAt,
+    backendProvidedAt,
     applications,
     escalations,
     clusters,
@@ -225,8 +228,11 @@ export function OfficerLayout({ children }: { children: React.ReactNode }) {
             </span>
           </div>
           <p className="mt-1.5 text-[10px] text-slate-400">
-            Last refresh · {formatRelativeTime(lastRefreshedAt)}
+            Client fetch · {formatRelativeTime(lastRefreshedAt)}
           </p>
+          {!isOnline && (
+            <p className="mt-1 text-[10px] font-bold text-amber-300">Browser offline</p>
+          )}
         </div>
 
         <div className="border-t border-white/10 p-4">
@@ -280,6 +286,18 @@ export function OfficerLayout({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="relative flex items-center gap-2 sm:gap-3">
+            {!isOnline && (
+              <span className="inline-flex items-center rounded-full bg-slate-900 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-amber-300">
+                Offline
+              </span>
+            )}
+
+            {isStale && (
+              <span className="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-amber-800 ring-1 ring-inset ring-amber-300">
+                Stale
+              </span>
+            )}
+
             <span
               className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ring-1 ring-inset ${
                 dataMode === "demo"
@@ -292,8 +310,18 @@ export function OfficerLayout({ children }: { children: React.ReactNode }) {
               {dataMode === "demo" ? "Demo Mode" : "API Mode"}
             </span>
 
-            <span className="hidden text-[11px] text-slate-500 md:inline">
-              Refreshed: <strong className="text-slate-700">{formatRelativeTime(lastRefreshedAt)}</strong>
+            <span
+              className="hidden text-[11px] text-slate-500 md:inline"
+              title={
+                lastRefreshedAt
+                  ? `Client-side fetch timestamp (${new Date(lastRefreshedAt).toLocaleString()}). Not an authoritative backend clock.`
+                  : "No successful fetch recorded yet"
+              }
+            >
+              Client fetch:{" "}
+              <strong className="text-slate-700">
+                {formatRelativeTime(lastRefreshedAt)}
+              </strong>
             </span>
 
             <button
@@ -391,17 +419,23 @@ export function OfficerLayout({ children }: { children: React.ReactNode }) {
         </header>
 
         <main className="mx-auto max-w-[1600px] p-4 sm:p-7 lg:p-9">
-          <WorkspaceStatusBanner
-            dataMode={dataMode}
-            loadState={loadState}
-            error={error}
-            isStale={isStale}
-            hasData={applications.length > 0}
-            onRetry={() => void refresh()}
-            onLoadDemo={() => setConfirmLoadDemoOpen(true)}
-            onResetDemo={() => setConfirmResetDemoOpen(true)}
-            onSwitchToDemo={() => switchDataMode("demo")}
-          />
+          <div className="mb-5">
+            <WorkspaceStatusBanner
+              dataMode={dataMode}
+              loadState={loadState}
+              isOnline={isOnline}
+              error={error}
+              noticeFetchError={noticeFetchError}
+              isStale={isStale}
+              hasData={applications.length > 0}
+              lastRefreshedAt={lastRefreshedAt}
+              backendProvidedAt={backendProvidedAt}
+              onRetry={() => void refresh()}
+              onLoadDemo={() => setConfirmLoadDemoOpen(true)}
+              onResetDemo={() => setConfirmResetDemoOpen(true)}
+              onSwitchToDemo={() => switchDataMode("demo")}
+            />
+          </div>
 
           {children}
 

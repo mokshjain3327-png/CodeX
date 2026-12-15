@@ -124,9 +124,23 @@ export function resolveSectionFromPath(pathname: string): NavSection {
   return prefixMatch ? prefixMatch.section : "Overview";
 }
 
+function parseClampedInt(
+  raw: string | undefined,
+  fallback: number,
+  min: number,
+  max: number,
+): number {
+  if (!raw) return fallback;
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.min(max, Math.max(min, parsed));
+}
+
 export const ENV_CONFIG = {
   apiBaseUrl: (import.meta.env.VITE_API_BASE_URL ?? "").trim().replace(/\/+$/, ""),
   defaultDataMode: import.meta.env.VITE_DEFAULT_DATA_MODE === "api" ? "api" : "demo",
+  apiTimeoutMs: parseClampedInt(import.meta.env.VITE_API_TIMEOUT_MS, 10_000, 1_000, 120_000),
+  apiMaxGetRetries: parseClampedInt(import.meta.env.VITE_API_MAX_GET_RETRIES, 2, 0, 4),
   aiDraftingEnabled: import.meta.env.VITE_AI_DRAFTING_ENABLED === "true",
   ocrExtractionEnabled: import.meta.env.VITE_OCR_ENABLED === "true",
 } as const;

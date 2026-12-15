@@ -31,6 +31,7 @@ export function CaseDetailModal() {
     selectedCase,
     closeCase,
     dataMode,
+    mutationsBlockedReason,
     submitDecision,
     submittingDecisionIds,
     capabilities,
@@ -361,6 +362,16 @@ export function CaseDetailModal() {
                 </p>
               ) : (
                 <form onSubmit={handlePrepareSubmit} className="space-y-4">
+                  {mutationsBlockedReason && (
+                    <div
+                      role="alert"
+                      className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900"
+                    >
+                      <AlertCircle size={15} className="mt-0.5 shrink-0 text-amber-600" />
+                      <span>{mutationsBlockedReason}</span>
+                    </div>
+                  )}
+
                   <div className="grid gap-2 sm:grid-cols-2">
                     <button
                       type="button"
@@ -368,7 +379,7 @@ export function CaseDetailModal() {
                         setDecisionAction("ACCEPT");
                         setValidationError(null);
                       }}
-                      disabled={alreadyVerified}
+                      disabled={alreadyVerified || Boolean(mutationsBlockedReason) || isBusy}
                       className={`flex min-h-[44px] items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition ${
                         decisionAction === "ACCEPT"
                           ? "border-blue-600 bg-blue-600 text-white shadow"
@@ -385,11 +396,12 @@ export function CaseDetailModal() {
                         setDecisionAction("RETURN");
                         setValidationError(null);
                       }}
+                      disabled={Boolean(mutationsBlockedReason) || isBusy}
                       className={`flex min-h-[44px] items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition ${
                         decisionAction === "RETURN"
                           ? "border-orange-600 bg-orange-600 text-white shadow"
                           : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                      }`}
+                      } disabled:cursor-not-allowed disabled:opacity-50`}
                     >
                       <RotateCcw size={15} />
                       Return for correction
@@ -452,7 +464,7 @@ export function CaseDetailModal() {
                   <div className="flex flex-wrap items-center justify-end gap-2">
                     <button
                       type="submit"
-                      disabled={isBusy}
+                      disabled={isBusy || Boolean(mutationsBlockedReason)}
                       className="primary-button disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {isBusy

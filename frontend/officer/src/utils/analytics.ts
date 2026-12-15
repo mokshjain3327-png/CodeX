@@ -439,13 +439,27 @@ export function buildAiAssistedNoticeTemplate(
 
 export function deriveNotifications(params: {
   dataMode: DataMode;
+  isOnline: boolean;
   error: string | null;
+  noticeFetchError: string | null;
   isStale: boolean;
   escalations: EscalationItem[];
   clusters: RootCauseCluster[];
   capabilities: CapabilitiesConfig;
 }): OfficerNotification[] {
   const list: OfficerNotification[] = [];
+
+  if (!params.isOnline) {
+    list.push({
+      id: "notif-offline",
+      severity: "error",
+      title: "Browser offline",
+      description:
+        params.dataMode === "api"
+          ? "Network connectivity lost. Mutations are disabled until connection returns."
+          : "Network connectivity lost. Local Demo Mode remains inspectable.",
+    });
+  }
 
   if (params.error) {
     list.push({
@@ -456,13 +470,23 @@ export function deriveNotifications(params: {
     });
   }
 
+  if (params.noticeFetchError) {
+    list.push({
+      id: "notif-notice-error",
+      severity: "warning",
+      title: "Notice history fetch failed",
+      description: params.noticeFetchError,
+      targetSection: "Institute Notices",
+    });
+  }
+
   if (params.isStale) {
     list.push({
       id: "notif-stale",
       severity: "warning",
-      title: "Data may be stale",
+      title: "Stale workspace snapshot",
       description:
-        "Displaying last successful snapshot after a failed refresh. Retry refresh to sync.",
+        "Displaying last successful client-fetched snapshot in memory. Decisions and notices are disabled until refreshed.",
     });
   }
 

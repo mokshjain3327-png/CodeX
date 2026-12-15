@@ -46,8 +46,10 @@ export function OverviewPage() {
     recurrenceConfig,
     loadState,
     dataMode,
+    isApiDataUnavailable,
     refresh,
     loadDemoData,
+    switchDataMode,
     navigateTo,
     openCase,
   } = useOfficerWorkspace();
@@ -206,14 +208,15 @@ export function OverviewPage() {
           <button
             key={label}
             type="button"
+            disabled={isApiDataUnavailable}
             onClick={() => navigateTo("Applications", preset)}
-            className="panel group relative overflow-hidden p-4 text-left transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md sm:p-5"
+            className="panel group relative overflow-hidden p-4 text-left transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-75 disabled:hover:translate-y-0 sm:p-5"
           >
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold text-slate-500">{label}</p>
                 <p className="mt-2.5 text-[28px] font-bold tracking-tight text-slate-950">
-                  {value}
+                  {isApiDataUnavailable ? "—" : value}
                 </p>
               </div>
               <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${iconStyle}`}>
@@ -221,7 +224,9 @@ export function OverviewPage() {
               </div>
             </div>
             <div className="mt-3 flex items-center justify-between gap-2 text-[11px] text-slate-500">
-              <span className="truncate">{note}</span>
+              <span className="truncate">
+                {isApiDataUnavailable ? "Backend data unavailable" : note}
+              </span>
               <ChevronRight
                 size={14}
                 className="shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-blue-600"
@@ -230,6 +235,27 @@ export function OverviewPage() {
           </button>
         ))}
       </div>
+
+      {isApiDataUnavailable ? (
+        <Card className="p-6">
+          <EmptyState
+            icon={TriangleAlert}
+            title="Backend data unavailable — statistics withheld"
+            description="The officer backend request failed before a verified snapshot could be retrieved. Zero statistics are intentionally withheld to avoid misrepresenting an API outage as zero applications."
+            action={
+              <>
+                <button onClick={() => void refresh()} className="secondary-button">
+                  <RefreshCw size={14} /> Retry API Refresh
+                </button>
+                <button onClick={() => switchDataMode("demo")} className="primary-button">
+                  Switch to Demo Mode
+                </button>
+              </>
+            }
+          />
+        </Card>
+      ) : (
+        <>
 
       <div className="grid gap-5 xl:grid-cols-[1.6fr_1fr]">
         <Card className="min-w-0 p-5 sm:p-6">
@@ -582,6 +608,8 @@ export function OverviewPage() {
           </div>
         )}
       </Card>
+        </>
+      )}
     </div>
   );
 }

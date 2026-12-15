@@ -6,8 +6,10 @@ import {
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
+  WifiOff,
   X,
 } from "lucide-react";
+import { formatDateTime } from "@/utils/date";
 import type {
   ApplicationStatus,
   DataMode,
@@ -134,9 +136,13 @@ export function EmptyState({
 export function WorkspaceStatusBanner({
   dataMode,
   loadState,
+  isOnline,
   error,
+  noticeFetchError,
   isStale,
   hasData,
+  lastRefreshedAt,
+  backendProvidedAt,
   onRetry,
   onLoadDemo,
   onResetDemo,
@@ -144,98 +150,140 @@ export function WorkspaceStatusBanner({
 }: {
   dataMode: DataMode;
   loadState: LoadState;
+  isOnline: boolean;
   error: string | null;
+  noticeFetchError: string | null;
   isStale: boolean;
   hasData: boolean;
+  lastRefreshedAt: string | null;
+  backendProvidedAt: string | null;
   onRetry: () => void;
   onLoadDemo: () => void;
   onResetDemo: () => void;
   onSwitchToDemo: () => void;
 }) {
-  if (loadState === "error" && error) {
-    return (
-      <div
-        role="alert"
-        className="mb-5 flex flex-col justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3.5 text-red-900 sm:flex-row sm:items-center"
-      >
-        <div className="flex items-start gap-3">
-          <ShieldAlert size={19} className="mt-0.5 shrink-0 text-red-600" />
-          <div className="min-w-0">
-            <p className="text-xs font-bold">
+  return (
+    <div className="space-y-3">
+      {!isOnline && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-300 bg-slate-900 px-4 py-3 text-white"
+        >
+          <div className="flex items-center gap-2.5 text-xs">
+            <WifiOff size={16} className="shrink-0 text-amber-400" />
+            <span>
+              <strong>Browser offline:</strong> Network connectivity is unavailable.
               {dataMode === "api"
-                ? "Backend request failed — records could not be verified"
-                : "Workspace error"}
-            </p>
-            <p className="mt-0.5 text-xs leading-5 text-red-700">
-              {error}
-              {isStale
-                ? " Showing previously loaded data marked as stale."
-                : " No records are fabricated in place of failed API data."}
-            </p>
+                ? " Retaining last fetched workspace in memory; decision submissions and notice sending are disabled."
+                : " Local Demo Mode remains accessible."}
+            </span>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button onClick={onRetry} className="secondary-button border-red-200 text-red-800">
+      )}
+
+      {loadState === "error" && error && (
+        <div
+          role="alert"
+          className="flex flex-col justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3.5 text-red-900 sm:flex-row sm:items-center"
+        >
+          <div className="flex items-start gap-3">
+            <ShieldAlert size={19} className="mt-0.5 shrink-0 text-red-600" />
+            <div className="min-w-0">
+              <p className="text-xs font-bold">
+                {dataMode === "api"
+                  ? isStale
+                    ? "Backend refresh failed — displaying stale workspace data"
+                    : "Backend request failed — records could not be verified"
+                  : "Workspace error"}
+              </p>
+              <p className="mt-0.5 text-xs leading-5 text-red-700">
+                {error}
+                {isStale
+                  ? ` Retaining last successfully fetched snapshot in memory (client fetch: ${
+                      lastRefreshedAt ? formatDateTime(lastRefreshedAt) : "unknown"
+                    }). Decision submissions and notice sending are disabled until refreshed.`
+                  : " No fabricated zero statistics or synthetic fallback records are displayed."}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button onClick={onRetry} className="secondary-button border-red-200 text-red-800">
+              <RefreshCw size={13} /> Retry
+            </button>
+            {dataMode === "api" && (
+              <button onClick={onSwitchToDemo} className="primary-button">
+                Switch to Demo Mode
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {isStale && loadState !== "error" && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900"
+        >
+          <div className="flex items-center gap-2.5 text-xs">
+            <AlertTriangle size={16} className="shrink-0 text-amber-600" />
+            <span>
+              <strong>Stale data warning:</strong> Displaying last successful client-fetched
+              snapshot ({lastRefreshedAt ? formatDateTime(lastRefreshedAt) : "unknown"}).
+              {backendProvidedAt
+                ? ` Backend timestamp: ${formatDateTime(backendProvidedAt)}.`
+                : ""}{" "}
+              Mutations are disabled until refreshed.
+            </span>
+          </div>
+          <button onClick={onRetry} className="secondary-button border-amber-200 text-amber-900">
+            <RefreshCw size={13} /> Refresh now
+          </button>
+        </div>
+      )}
+
+      {noticeFetchError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900"
+        >
+          <div className="flex items-center gap-2.5 text-xs">
+            <AlertTriangle size={16} className="shrink-0 text-amber-600" />
+            <span>
+              <strong>Notice-fetch failure:</strong> {noticeFetchError}
+            </span>
+          </div>
+          <button onClick={onRetry} className="secondary-button border-amber-200 text-amber-900">
             <RefreshCw size={13} /> Retry
           </button>
-          {dataMode === "api" && (
-            <button onClick={onSwitchToDemo} className="primary-button">
-              Switch to Demo Mode
-            </button>
-          )}
         </div>
-      </div>
-    );
-  }
+      )}
 
-  if (isStale) {
-    return (
-      <div
-        role="status"
-        className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900"
-      >
-        <div className="flex items-center gap-2.5 text-xs">
-          <AlertTriangle size={16} className="shrink-0 text-amber-600" />
-          <span>
-            <strong>Stale data indicator:</strong> Refresh failed; displaying last successful
-            snapshot.
-          </span>
+      {dataMode === "demo" && (
+        <div className="flex flex-col justify-between gap-3 rounded-2xl border border-blue-200/80 bg-blue-50/75 px-4 py-3 text-slate-800 sm:flex-row sm:items-center">
+          <div className="flex items-start gap-2.5 text-xs">
+            <ShieldCheck size={17} className="mt-0.5 shrink-0 text-blue-600" />
+            <p className="leading-5">
+              <strong className="text-blue-800">Demo Mode active:</strong>{" "}
+              {hasData
+                ? "Synthetic demonstration records are loaded. Officer decisions, audit events, and notices are simulated locally and are not official government approvals."
+                : "Operational dataset starts empty. Load synthetic fixtures to explore simulated workflows, or connect a Spring Boot backend in API Mode."}
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {!hasData ? (
+              <button onClick={onLoadDemo} className="primary-button">
+                <Database size={14} /> Load Demo Data
+              </button>
+            ) : (
+              <button onClick={onResetDemo} className="secondary-button">
+                Reset Demo Data
+              </button>
+            )}
+          </div>
         </div>
-        <button onClick={onRetry} className="secondary-button border-amber-200 text-amber-900">
-          <RefreshCw size={13} /> Refresh now
-        </button>
-      </div>
-    );
-  }
-
-  if (dataMode === "demo") {
-    return (
-      <div className="mb-5 flex flex-col justify-between gap-3 rounded-2xl border border-blue-200/80 bg-blue-50/75 px-4 py-3 text-slate-800 sm:flex-row sm:items-center">
-        <div className="flex items-start gap-2.5 text-xs">
-          <ShieldCheck size={17} className="mt-0.5 shrink-0 text-blue-600" />
-          <p className="leading-5">
-            <strong className="text-blue-800">Demo Mode active:</strong>{" "}
-            {hasData
-              ? "Synthetic demonstration records are loaded. Officer decisions, audit events, and notices are simulated locally and are not official government approvals."
-              : "Operational dataset starts empty. Load synthetic fixtures to explore simulated workflows, or connect a Spring Boot backend in API Mode."}
-          </p>
-        </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {!hasData ? (
-            <button onClick={onLoadDemo} className="primary-button">
-              <Database size={14} /> Load Demo Data
-            </button>
-          ) : (
-            <button onClick={onResetDemo} className="secondary-button">
-              Reset Demo Data
-            </button>
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  return null;
+      )}
+    </div>
+  );
 }
 
 export function ConfirmDialog({

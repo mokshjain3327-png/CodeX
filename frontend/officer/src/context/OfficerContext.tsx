@@ -33,6 +33,7 @@ import type {
   OfficerNotification,
   RecurrenceConfig,
   RootCauseCluster,
+  WorkspaceSnapshot,
 } from "@/types/officer";
 import {
   computeDashboardKPIs,
@@ -45,9 +46,15 @@ import {
 interface OfficerContextValue {
   dataMode: DataMode;
   loadState: LoadState;
+  isOnline: boolean;
   error: string | null;
+  noticeFetchError: string | null;
   isStale: boolean;
+  hasVerifiedSnapshot: boolean;
+  isApiDataUnavailable: boolean;
+  mutationsBlockedReason: string | null;
   lastRefreshedAt: string | null;
+  backendProvidedAt: string | null;
   applications: ApplicationRecord[];
   auditEvents: AuditEvent[];
   notices: InstituteNotice[];
@@ -89,16 +96,31 @@ export function OfficerProvider({ children }: { children: React.ReactNode }) {
   const demoAdapterRef = useRef(new DemoOfficerAdapter());
   const apiAdapterRef = useRef(new ApiOfficerAdapter());
   const activeAbortRef = useRef<AbortController | null>(null);
+  const inFlightDecisionLockRef = useRef<Set<string>>(new Set());
 
   // Start in Demo Mode if API base URL is missing, even if default was requested as api
   const initialMode: DataMode =
     ENV_CONFIG.defaultDataMode === "api" && ENV_CONFIG.apiBaseUrl ? "api" : "demo";
 
+  const modeRef = useRef<DataMode>(initialMode);
+  const generationRef = useRef(0);
+  const mutationRef = useRef(false);
+  const readyRef = useRef(false);
+  const [mutationBusy, setMutationBusy] = useState(false);
   const [dataMode, setDataMode] = useState<DataMode>(initialMode);
   const [loadState, setLoadState] = useState<LoadState>("idle");
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== "undefined" ? navigator.onLine : true,
+  );
   const [error, setError] = useState<string | null>(null);
+  const [noticeFetchError, setNoticeFetchError] = useState<string | null>(null);
   const [isStale, setIsStale] = useState(false);
+  const [hasVerifiedSnapshot, setHasVerifiedSnapshot] = useState(false);
   const [lastRefreshedAt, setLastRefreshedAt] = useState<string | null>(null);
+  const [backendProvidedAt, setBackendProvidedAt] = useState<string | null>(null);
+
+  // Refs track retained API snapshot cleanly without stale closures
+  const hasVerifiedSnapshotRef = useRef(false);
 
   const [applications, setApplications] = useState<ApplicationRecord[]>([]);
   const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
@@ -128,24 +150,26 @@ export function OfficerProvider({ children }: { children: React.ReactNode }) {
     [dataMode],
   );
 
-  const applySnapshot = useCallback(
-    (snapshot: {
-      applications: ApplicationRecord[];
-      auditEvents: AuditEvent[];
-      notices: InstituteNotice[];
-      capabilities: CapabilitiesConfig;
-    }) => {
-      setApplications(snapshot.applications);
-      setAuditEvents(snapshot.auditEvents);
+  const applySnapshot = useCallback((snapshot: WorkspaceSnapshot) => {
+    setApplications(snapshot.applications);
+    setAuditEvents(snapshot.auditEvents);
+    if (snapshot.noticeFetchError) {
+      // Preserve previously fetched notices in memory when notice endpoint fails on refresh
+      setNoticeFetchError(snapshot.noticeFetchError);
+    } else {
       setNotices(snapshot.notices);
-      setCapabilities(snapshot.capabilities);
-      setLastRefreshedAt(new Date().toISOString());
-      setIsStale(false);
-      setError(null);
-      setLoadState("ready");
-    },
-    [],
-  );
+      setNoticeFetchError(null);
+    }
+    setCapabilities(snapshot.capabilities);
+    setLastRefreshedAt(new Date().toISOString());
+    setBackendProvidedAt(snapshot.backendProvidedAt ?? null);
+    setHasVerifiedSnapshot(true);
+    hasVerifiedSnapshotRef.current = true;
+    setIsStale(false);
+    setError(null);
+    readyRef.current = true;
+    setLoadState("ready");
+  }, []);
 
   const fetchForMode = useCallback(
     async (mode: DataMode) => {
@@ -153,30 +177,31 @@ export function OfficerProvider({ children }: { children: React.ReactNode }) {
       const controller = new AbortController();
       activeAbortRef.current = controller;
 
-      const hadPreviousData =
-        applications.length > 0 || auditEvents.length > 0 || lastRefreshedAt !== null;
+      const generation = ++generationRef.current;
+      const current = () => generation === generationRef.current && modeRef.current === mode && !controller.signal.aborted;
+      readyRef.current = false;
+      const hadVerified = hasVerifiedSnapshotRef.current;
 
       setLoadState("loading");
       setError(null);
 
       try {
         const snapshot = await getAdapter(mode).fetchWorkspace(controller.signal);
-        if (controller.signal.aborted) return;
+        if (!current()) return;
         applySnapshot(snapshot);
       } catch (err) {
-        if (err instanceof ServiceError && err.code === "ABORTED") {
-          return;
-        }
+        if (!current()) return;
         const message =
           err instanceof Error
             ? err.message
             : "Failed to load officer workspace data.";
         setError(message);
         setLoadState("error");
-        setIsStale(hadPreviousData);
+        // Retain last successfully fetched snapshot in memory and mark as stale
+        setIsStale(hadVerified);
       }
     },
-    [applications.length, applySnapshot, auditEvents.length, getAdapter, lastRefreshedAt],
+    [applySnapshot, getAdapter],
   );
 
   // Initial fetch on mount
@@ -184,9 +209,40 @@ export function OfficerProvider({ children }: { children: React.ReactNode }) {
     void fetchForMode(initialMode);
     return () => {
       activeAbortRef.current?.abort();
+      generationRef.current++;
+      readyRef.current = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Browser online/offline event listeners
+  useEffect(() => {
+    const handleOnline = () => {
+      setIsOnline(true);
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+      if (modeRef.current === "api") {
+        generationRef.current++;
+        readyRef.current = false;
+        activeAbortRef.current?.abort();
+        setError(
+          "Browser went offline. Backend connectivity is unavailable; mutations are disabled.",
+        );
+        setLoadState("error");
+        if (hasVerifiedSnapshotRef.current) {
+          setIsStale(true);
+        }
+      }
+    };
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, [dataMode]);
 
   // Browser back/forward compatibility with /officer/* routes
   useEffect(() => {
@@ -221,90 +277,149 @@ export function OfficerProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const refresh = useCallback(async () => {
-    await fetchForMode(dataMode);
-  }, [dataMode, fetchForMode]);
+    if (mutationRef.current) return;
+    await fetchForMode(modeRef.current);
+  }, [fetchForMode]);
 
-  const switchDataMode = useCallback(
-    (nextMode: DataMode) => {
-      if (nextMode === dataMode) return;
-      setSelectedCaseId(null);
-      setDataMode(nextMode);
-      // Clear stale data from previous mode before fetching the new source
-      setApplications([]);
-      setAuditEvents([]);
-      setNotices([]);
-      setIsStale(false);
-      setError(null);
-      void fetchForMode(nextMode);
-    },
-    [dataMode, fetchForMode],
-  );
-
-  const loadDemoData = useCallback(async () => {
-    setDataMode("demo");
-    setLoadState("loading");
-    setError(null);
-    try {
-      const snapshot = await demoAdapterRef.current.loadDemoFixtures();
-      applySnapshot(snapshot);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load demo fixtures.");
-      setLoadState("error");
-    }
-  }, [applySnapshot]);
-
-  const resetDemoData = useCallback(async () => {
+  const clearWorkspace = useCallback((mode: DataMode) => {
+    activeAbortRef.current?.abort();
+    generationRef.current++;
+    readyRef.current = false;
+    modeRef.current = mode;
+    setDataMode(mode);
     setSelectedCaseId(null);
-    setLoadState("loading");
+    setPreselectedClusterIdForNotice(null);
+    setFilterPreset(null);
+    setApplications([]);
+    setAuditEvents([]);
+    setNotices([]);
+    setCapabilities(mode === "demo" ? DEFAULT_DEMO_CAPABILITIES : {
+      aiDraftingEnabled: false, ocrExtractionEnabled: false,
+      noticeWorkflowSupported: false, source: "backend-config",
+    });
+    setLastRefreshedAt(null);
+    setBackendProvidedAt(null);
+    setHasVerifiedSnapshot(false);
+    hasVerifiedSnapshotRef.current = false;
+    setIsStale(false);
     setError(null);
+    setNoticeFetchError(null);
+    setLoadState("loading");
+  }, []);
+
+  const switchDataMode = useCallback((nextMode: DataMode) => {
+    if (mutationRef.current || nextMode === modeRef.current) return;
+    clearWorkspace(nextMode);
+    void fetchForMode(nextMode);
+  }, [clearWorkspace, fetchForMode]);
+
+  const changeDemoFixtures = useCallback(async (reset: boolean) => {
+    if (mutationRef.current) return;
+    clearWorkspace("demo");
+    const generation = generationRef.current;
+    mutationRef.current = true;
+    setMutationBusy(true);
     try {
-      const snapshot = await demoAdapterRef.current.resetDemoFixtures();
-      applySnapshot(snapshot);
+      const snapshot = await (reset ? demoAdapterRef.current.resetDemoFixtures() : demoAdapterRef.current.loadDemoFixtures());
+      if (generation === generationRef.current && modeRef.current === "demo") applySnapshot(snapshot);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to reset demo data.");
+      if (generation !== generationRef.current) return;
+      setError(err instanceof Error ? err.message : "Failed to update demo fixtures.");
       setLoadState("error");
+    } finally {
+      mutationRef.current = false;
+      setMutationBusy(false);
     }
-  }, [applySnapshot]);
+  }, [clearWorkspace, applySnapshot]);
 
-  const submitDecision = useCallback(
-    async (payload: DecisionPayload) => {
-      if (submittingDecisionIds[payload.applicationId]) {
-        throw new ServiceError(
-          "A decision is already being submitted for this application.",
-          "VALIDATION",
-        );
-      }
+  const loadDemoData = useCallback(() => changeDemoFixtures(false), [changeDemoFixtures]);
+  const resetDemoData = useCallback(() => changeDemoFixtures(true), [changeDemoFixtures]);
 
-      setSubmittingDecisionIds((prev) => ({ ...prev, [payload.applicationId]: true }));
+  const mutationsBlockedReason = useMemo(() => {
+    if (mutationBusy) return "Another workspace operation is in progress.";
+    if (dataMode !== "api") return null;
+    if (!isOnline) {
+      return "Offline: decision submissions and notice sending are disabled until network connectivity returns.";
+    }
+    if (loadState === "loading") {
+      return "Syncing with backend: please wait for the workspace refresh to finish before submitting mutations.";
+    }
+    if (!hasVerifiedSnapshot || loadState === "error") {
+      return "Backend connectivity is unavailable: decision submissions and notice sending are disabled.";
+    }
+    if (isStale) {
+      return "Workspace data is stale: refresh successfully from the backend before submitting decisions or sending notices.";
+    }
+    return null;
+  }, [dataMode, isOnline, loadState, hasVerifiedSnapshot, isStale, mutationBusy]);
+
+  const isApiDataUnavailable = useMemo(
+    () =>
+      dataMode === "api" &&
+      !hasVerifiedSnapshot &&
+      (loadState === "error" || !isOnline),
+    [dataMode, hasVerifiedSnapshot, loadState, isOnline],
+  );
+
+  const runMutation = useCallback(async <T,>(operation: (adapter: OfficerDataAdapter) => Promise<T>): Promise<T> => {
+    const mode = modeRef.current;
+    if (mutationRef.current || mutationsBlockedReason || !readyRef.current || (mode === "api" && !navigator.onLine)) {
+      throw new ServiceError(mutationsBlockedReason ?? "Workspace is busy or unavailable. Refresh before submitting.", "UNSUPPORTED");
+    }
+    mutationRef.current = true;
+    setMutationBusy(true);
+    readyRef.current = false;
+    activeAbortRef.current?.abort();
+    const generation = ++generationRef.current;
+    try {
+      let result: T;
       try {
-        const result = await getAdapter().submitDecision(
-          payload,
-          DEMO_OFFICER_PROFILE.id,
-        );
-        // Post-decision full refresh to guarantee synchronised queue, KPIs, clusters, escalations, and audit log
-        const snapshot = await getAdapter().fetchWorkspace();
-        applySnapshot(snapshot);
-        return result;
-      } finally {
-        setSubmittingDecisionIds((prev) => {
-          const next = { ...prev };
-          delete next[payload.applicationId];
-          return next;
-        });
+        result = await operation(getAdapter(mode));
+      } catch (err) {
+        if (mode === "api") {
+          const message = "Submission outcome is not confirmed. Refresh and inspect case or audit history before attempting again. " + (err instanceof Error ? err.message : "Request failed.");
+          setError(message);
+          setLoadState("error");
+          setIsStale(hasVerifiedSnapshotRef.current);
+          throw new ServiceError(message, "NETWORK");
+        }
+        readyRef.current = true;
+        throw err;
       }
-    },
-    [applySnapshot, getAdapter, submittingDecisionIds],
-  );
-
-  const sendNotice = useCallback(
-    async (payload: NoticeSendPayload) => {
-      const result = await getAdapter().sendNotice(payload, DEMO_OFFICER_PROFILE.id);
-      const snapshot = await getAdapter().fetchWorkspace();
-      applySnapshot(snapshot);
+      if (generation === generationRef.current && modeRef.current === mode) {
+        await fetchForMode(mode);
+      }
       return result;
-    },
-    [applySnapshot, getAdapter],
-  );
+    } finally {
+      mutationRef.current = false;
+      setMutationBusy(false);
+    }
+  }, [fetchForMode, getAdapter, mutationsBlockedReason]);
+
+  const submitDecision = useCallback(async (payload: DecisionPayload) => {
+    if (inFlightDecisionLockRef.current.has(payload.applicationId)) {
+      throw new ServiceError("A decision is already in progress for this application.", "VALIDATION");
+    }
+    inFlightDecisionLockRef.current.add(payload.applicationId);
+    setSubmittingDecisionIds(prev => ({ ...prev, [payload.applicationId]: true }));
+    try {
+      return await runMutation(adapter => adapter.submitDecision(payload, DEMO_OFFICER_PROFILE.id));
+    } finally {
+      inFlightDecisionLockRef.current.delete(payload.applicationId);
+      setSubmittingDecisionIds(prev => {
+        const next = { ...prev };
+        delete next[payload.applicationId];
+        return next;
+      });
+    }
+  }, [runMutation]);
+
+  const sendNotice = useCallback(async (payload: NoticeSendPayload) => {
+    if (noticeFetchError || !capabilities.noticeWorkflowSupported) {
+      throw new ServiceError("Notice workflow unavailable. Refresh before sending.", "UNSUPPORTED");
+    }
+    return runMutation(adapter => adapter.sendNotice(payload, DEMO_OFFICER_PROFILE.id));
+  }, [runMutation, noticeFetchError, capabilities.noticeWorkflowSupported]);
 
   const openCase = useCallback((applicationId: string) => {
     setSelectedCaseId(applicationId);
@@ -344,13 +459,15 @@ export function OfficerProvider({ children }: { children: React.ReactNode }) {
     () =>
       deriveNotifications({
         dataMode,
+        isOnline,
         error,
+        noticeFetchError,
         isStale,
         escalations,
         clusters,
         capabilities,
       }),
-    [capabilities, clusters, dataMode, error, escalations, isStale],
+    [capabilities, clusters, dataMode, error, escalations, isOnline, isStale, noticeFetchError],
   );
 
   const hasDemoDataLoaded = dataMode === "demo" && applications.length > 0;
@@ -358,9 +475,15 @@ export function OfficerProvider({ children }: { children: React.ReactNode }) {
   const value: OfficerContextValue = {
     dataMode,
     loadState,
+    isOnline,
     error,
+    noticeFetchError,
     isStale,
+    hasVerifiedSnapshot,
+    isApiDataUnavailable,
+    mutationsBlockedReason,
     lastRefreshedAt,
+    backendProvidedAt,
     applications,
     auditEvents,
     notices,

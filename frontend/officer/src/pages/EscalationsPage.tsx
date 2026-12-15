@@ -11,8 +11,16 @@ import { Card, EmptyState, StatusBadge } from "@/components/ui";
 import { formatDateTime } from "@/utils/date";
 
 export function EscalationsPage() {
-  const { escalations, applications, dataMode, loadDemoData, openCase } =
-    useOfficerWorkspace();
+  const {
+    escalations,
+    applications,
+    dataMode,
+    isApiDataUnavailable,
+    refresh,
+    switchDataMode,
+    loadDemoData,
+    openCase,
+  } = useOfficerWorkspace();
 
   return (
     <div className="space-y-5">
@@ -30,7 +38,7 @@ export function EscalationsPage() {
         <div className="inline-flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-800">
           <TriangleAlert size={15} className="text-red-600" />
           <span>
-            <strong>{escalations.length}</strong> unresolved escalation
+            <strong>{isApiDataUnavailable ? "—" : escalations.length}</strong> unresolved escalation
             {escalations.length === 1 ? "" : "s"}
           </span>
         </div>
@@ -68,7 +76,25 @@ export function EscalationsPage() {
         </div>
       </Card>
 
-      {escalations.length === 0 ? (
+      {isApiDataUnavailable ? (
+        <Card>
+          <EmptyState
+            icon={TriangleAlert}
+            title="Backend data unavailable"
+            description="Escalation status could not be evaluated because the backend request failed. Retry refresh or switch to Demo Mode."
+            action={
+              <>
+                <button onClick={() => void refresh()} className="secondary-button">
+                  Retry
+                </button>
+                <button onClick={() => switchDataMode("demo")} className="primary-button">
+                  Switch to Demo Mode
+                </button>
+              </>
+            }
+          />
+        </Card>
+      ) : escalations.length === 0 ? (
         <Card>
           <EmptyState
             icon={TriangleAlert}

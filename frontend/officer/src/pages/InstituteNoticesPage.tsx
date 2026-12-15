@@ -21,9 +21,14 @@ export function InstituteNoticesPage() {
     clusters,
     applications,
     notices,
+    noticeFetchError,
+    isApiDataUnavailable,
+    mutationsBlockedReason,
     capabilities,
     dataMode,
     loadDemoData,
+    refresh,
+    switchDataMode,
     sendNotice,
     openCase,
     preselectedClusterIdForNotice,
@@ -168,7 +173,25 @@ export function InstituteNoticesPage() {
         </div>
       </div>
 
-      {apiUnsupported ? (
+      {isApiDataUnavailable ? (
+        <Card className="p-6">
+          <EmptyState
+            icon={AlertCircle}
+            title="Backend data unavailable"
+            description="Institute notices and cluster evidence cannot be loaded because the backend request failed. Retry refresh or switch explicitly to Demo Mode."
+            action={
+              <>
+                <button onClick={() => void refresh()} className="secondary-button">
+                  Retry
+                </button>
+                <button onClick={() => switchDataMode("demo")} className="primary-button">
+                  Switch to Demo Mode
+                </button>
+              </>
+            }
+          />
+        </Card>
+      ) : apiUnsupported ? (
         <Card className="p-6">
           <EmptyState
             icon={Building2}
@@ -329,10 +352,26 @@ export function InstituteNoticesPage() {
               />
             </div>
 
+            {mutationsBlockedReason && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900"
+              >
+                <AlertCircle size={15} className="mt-0.5 shrink-0 text-amber-600" />
+                <span>{mutationsBlockedReason}</span>
+              </div>
+            )}
+
             <div className="flex justify-end">
               <button
                 type="button"
-                disabled={!selectedCluster || !subject.trim() || !body.trim() || sending}
+                disabled={
+                  !selectedCluster ||
+                  !subject.trim() ||
+                  !body.trim() ||
+                  sending ||
+                  Boolean(mutationsBlockedReason)
+                }
                 onClick={() => setConfirmOpen(true)}
                 className="primary-button disabled:cursor-not-allowed disabled:opacity-50"
               >
@@ -353,6 +392,18 @@ export function InstituteNoticesPage() {
                 {notices.length} sent (sim)
               </span>
             </div>
+
+            {noticeFetchError && (
+              <div
+                role="alert"
+                className="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800"
+              >
+                <AlertCircle size={15} className="mt-0.5 shrink-0 text-red-600" />
+                <span>
+                  <strong>Failed to fetch notice history:</strong> {noticeFetchError}
+                </span>
+              </div>
+            )}
 
             {notices.length === 0 ? (
               <EmptyState

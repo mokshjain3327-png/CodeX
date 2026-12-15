@@ -17,6 +17,9 @@ export function AuditHistoryPage() {
     auditEvents,
     applications,
     dataMode,
+    isApiDataUnavailable,
+    refresh,
+    switchDataMode,
     loadDemoData,
     openCase,
   } = useOfficerWorkspace();
@@ -146,7 +149,23 @@ export function AuditHistoryPage() {
           </div>
         </div>
 
-        {auditEvents.length === 0 ? (
+        {isApiDataUnavailable ? (
+          <EmptyState
+            icon={History}
+            title="Backend audit history unavailable"
+            description="Audit events could not be loaded because the backend request failed. Retry refresh or switch to Demo Mode."
+            action={
+              <>
+                <button onClick={() => void refresh()} className="secondary-button">
+                  Retry
+                </button>
+                <button onClick={() => switchDataMode("demo")} className="primary-button">
+                  Switch to Demo Mode
+                </button>
+              </>
+            }
+          />
+        ) : auditEvents.length === 0 ? (
           <EmptyState
             icon={History}
             title="No audit events recorded"

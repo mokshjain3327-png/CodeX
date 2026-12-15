@@ -22,6 +22,9 @@ export function ApplicationsPage() {
   const {
     applications,
     dataMode,
+    isApiDataUnavailable,
+    refresh,
+    switchDataMode,
     loadDemoData,
     openCase,
     filterPreset,
@@ -162,13 +165,13 @@ export function ApplicationsPage() {
 
         <div className="flex flex-wrap gap-2 text-xs">
           <span className="rounded-xl border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700">
-            Total: <strong>{summary.total}</strong>
+            Total: <strong>{isApiDataUnavailable ? "—" : summary.total}</strong>
           </span>
           <span className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 font-semibold text-amber-800">
-            Pending: <strong>{summary.pending}</strong>
+            Pending: <strong>{isApiDataUnavailable ? "—" : summary.pending}</strong>
           </span>
           <span className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 font-semibold text-red-700">
-            Delayed: <strong>{summary.delayed}</strong>
+            Delayed: <strong>{isApiDataUnavailable ? "—" : summary.delayed}</strong>
           </span>
         </div>
       </div>
@@ -319,7 +322,23 @@ export function ApplicationsPage() {
           </div>
         </div>
 
-        {applications.length === 0 ? (
+        {isApiDataUnavailable ? (
+          <EmptyState
+            icon={TriangleAlert}
+            title="Backend data unavailable"
+            description="The application queue could not be loaded because the backend request failed. Retry refresh or switch to Demo Mode."
+            action={
+              <>
+                <button onClick={() => void refresh()} className="secondary-button">
+                  Retry
+                </button>
+                <button onClick={() => switchDataMode("demo")} className="primary-button">
+                  Switch to Demo Mode
+                </button>
+              </>
+            }
+          />
+        ) : applications.length === 0 ? (
           <EmptyState
             icon={Files}
             title="Application queue is empty"
