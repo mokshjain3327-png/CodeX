@@ -92,7 +92,15 @@ interface OfficerContextValue {
 
 const OfficerContext = createContext<OfficerContextValue | null>(null);
 
-export function OfficerProvider({ children }: { children: React.ReactNode }) {
+export function OfficerProvider({
+  children,
+  officerId,
+  isDemoSession,
+}: {
+  children: React.ReactNode;
+  officerId: string;
+  isDemoSession: boolean;
+}) {
   const demoAdapterRef = useRef(new DemoOfficerAdapter());
   const apiAdapterRef = useRef(new ApiOfficerAdapter());
   const activeAbortRef = useRef<AbortController | null>(null);
@@ -100,7 +108,11 @@ export function OfficerProvider({ children }: { children: React.ReactNode }) {
 
   // Start in Demo Mode if API base URL is missing, even if default was requested as api
   const initialMode: DataMode =
-    ENV_CONFIG.defaultDataMode === "api" && ENV_CONFIG.apiBaseUrl ? "api" : "demo";
+    isDemoSession
+      ? "demo"
+      : ENV_CONFIG.defaultDataMode === "api" && ENV_CONFIG.apiBaseUrl
+        ? "api"
+        : "demo";
 
   const modeRef = useRef<DataMode>(initialMode);
   const generationRef = useRef(0);
@@ -308,10 +320,11 @@ export function OfficerProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const switchDataMode = useCallback((nextMode: DataMode) => {
+    if (isDemoSession && nextMode === "api") return;
     if (mutationRef.current || nextMode === modeRef.current) return;
     clearWorkspace(nextMode);
     void fetchForMode(nextMode);
-  }, [clearWorkspace, fetchForMode]);
+  }, [clearWorkspace, fetchForMode, isDemoSession]);
 
   const changeDemoFixtures = useCallback(async (reset: boolean) => {
     if (mutationRef.current) return;
@@ -403,7 +416,12 @@ export function OfficerProvider({ children }: { children: React.ReactNode }) {
     inFlightDecisionLockRef.current.add(payload.applicationId);
     setSubmittingDecisionIds(prev => ({ ...prev, [payload.applicationId]: true }));
     try {
-      return await runMutation(adapter => adapter.submitDecision(payload, DEMO_OFFICER_PROFILE.id));
+      return await runMutation((adapter) =>
+        adapter.submitDecision(
+          payload,
+          isDemoSession ? DEMO_OFFICER_PROFILE.id : officerId,
+        ),
+      );
     } finally {
       inFlightDecisionLockRef.current.delete(payload.applicationId);
       setSubmittingDecisionIds(prev => {
@@ -412,14 +430,25 @@ export function OfficerProvider({ children }: { children: React.ReactNode }) {
         return next;
       });
     }
-  }, [runMutation]);
+  }, [isDemoSession, officerId, runMutation]);
 
   const sendNotice = useCallback(async (payload: NoticeSendPayload) => {
     if (noticeFetchError || !capabilities.noticeWorkflowSupported) {
       throw new ServiceError("Notice workflow unavailable. Refresh before sending.", "UNSUPPORTED");
     }
-    return runMutation(adapter => adapter.sendNotice(payload, DEMO_OFFICER_PROFILE.id));
-  }, [runMutation, noticeFetchError, capabilities.noticeWorkflowSupported]);
+    return runMutation((adapter) =>
+      adapter.sendNotice(
+        payload,
+        isDemoSession ? DEMO_OFFICER_PROFILE.id : officerId,
+      ),
+    );
+  }, [
+    capabilities.noticeWorkflowSupported,
+    isDemoSession,
+    noticeFetchError,
+    officerId,
+    runMutation,
+  ]);
 
   const openCase = useCallback((applicationId: string) => {
     setSelectedCaseId(applicationId);

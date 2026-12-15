@@ -145,6 +145,17 @@ export const ENV_CONFIG = {
   ocrExtractionEnabled: import.meta.env.VITE_OCR_ENABLED === "true",
 } as const;
 
+/**
+ * Authentication endpoints are deliberately opt-in. No production authentication
+ * contract exists in the current frontend, so these values must be supplied by
+ * the backend team before real officer login can succeed.
+ */
+export const AUTH_CONFIG = {
+  loginEndpoint: (import.meta.env.VITE_AUTH_LOGIN_ENDPOINT ?? "").trim(),
+  sessionEndpoint: (import.meta.env.VITE_AUTH_SESSION_ENDPOINT ?? "").trim(),
+  logoutEndpoint: (import.meta.env.VITE_AUTH_LOGOUT_ENDPOINT ?? "").trim(),
+} as const;
+
 export const DEFAULT_DEMO_CAPABILITIES: CapabilitiesConfig = {
   aiDraftingEnabled: ENV_CONFIG.aiDraftingEnabled,
   ocrExtractionEnabled: ENV_CONFIG.ocrExtractionEnabled,

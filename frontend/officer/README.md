@@ -18,6 +18,11 @@ Supports **Post-Matric SC Scholarship** and **PM-KISAN** officer workflows using
   - **Escalation Management**: Tracks unresolved applications exceeding stage-entry SLA thresholds while excluding `Completed` and `Verified` cases.
   - **Institute Notices**: Simulated notice drafting using deterministic templates (or simulated AI-assisted drafting when enabled), editable drafts, non-fabricated recipient metadata, and simulated dispatch history.
   - **Audit History**: Searchable, filterable, paginated audit trail linking back to case details.
+- **Public and Authentication-ready Website**:
+  - `/` provides the responsive Scheme Sahayak public homepage.
+  - `/officer/login` provides validated officer login, password visibility, loading/error states and explicitly labelled demo access.
+  - Protected `/officer/*` routes preserve the intended destination and require a backend-verified officer session or a separate demo session.
+  - Logout clears the active session; real authentication remains dependent on the Spring Boot contract documented in `INTEGRATION.md`.
 
 ## Local Development Commands
 
@@ -38,4 +43,4 @@ npm.cmd run build
 ## Documentation
 
 - Backend API expectations and adapter contracts are documented in [`INTEGRATION.md`](./INTEGRATION.md).
-- Environment variables are documented in [`.env.example`](./.env.example).
+- Authentication and API environment variables are documented in [`INTEGRATION.md`](./INTEGRATION.md).

@@ -10,6 +10,7 @@ import {
   History,
   Landmark,
   LayoutDashboard,
+  LogOut,
   Menu,
   RefreshCw,
   RotateCcw,
@@ -18,7 +19,7 @@ import {
   TriangleAlert,
   X,
 } from "lucide-react";
-import { DEMO_OFFICER_PROFILE } from "@/config/appConfig";
+import { useAuth } from "@/context/AuthContext";
 import { useOfficerWorkspace } from "@/context/OfficerContext";
 import { ConfirmDialog, WorkspaceStatusBanner } from "@/components/ui";
 import type { NavSection } from "@/types/officer";
@@ -36,7 +37,14 @@ const NAV_META: Array<{
   { section: "Audit History", icon: History },
 ];
 
-export function OfficerLayout({ children }: { children: React.ReactNode }) {
+export function OfficerLayout({
+  children,
+  onLogout,
+}: {
+  children: React.ReactNode;
+  onLogout: () => void;
+}) {
+  const { officer, isDemoSession } = useAuth();
   const {
     activeSection,
     navigateTo,
@@ -76,6 +84,8 @@ export function OfficerLayout({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
+  if (!officer) return null;
+
   const getBadgeCount = (section: NavSection): number | null => {
     if (section === "Escalations" && escalations.length > 0) return escalations.length;
     if (section === "Root Cause Analysis" && clusters.length > 0) return clusters.length;
@@ -88,11 +98,11 @@ export function OfficerLayout({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen overflow-x-hidden bg-[#f3f6fb] text-slate-900">
       <aside
         aria-label="Primary sidebar navigation"
-        className={`fixed inset-y-0 left-0 z-40 flex w-[264px] flex-col bg-[#071a39] text-white shadow-2xl transition-transform duration-300 lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-66 flex-col bg-[#071a39] text-white shadow-2xl transition-transform duration-300 lg:translate-x-0 ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="flex h-[84px] items-center gap-3 border-b border-white/10 px-6">
+        <div className="flex h-21 items-center gap-3 border-b border-white/10 px-6">
           <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-600 shadow-lg shadow-blue-950/40">
             <Landmark size={21} />
           </div>
@@ -129,7 +139,7 @@ export function OfficerLayout({ children }: { children: React.ReactNode }) {
                     setSidebarOpen(false);
                   }}
                   aria-current={isActive ? "page" : undefined}
-                  className={`group flex min-h-[42px] w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13px] font-semibold transition-all ${
+                  className={`group flex min-h-10.5 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13px] font-semibold transition-all ${
                     isActive
                       ? "bg-blue-600 text-white shadow-lg shadow-blue-950/25"
                       : "text-slate-300 hover:bg-white/5 hover:text-white"
@@ -159,7 +169,7 @@ export function OfficerLayout({ children }: { children: React.ReactNode }) {
             <p className="mb-2.5 px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">
               Data Source
             </p>
-            <div className="mx-1 grid grid-cols-2 gap-1 rounded-xl bg-white/[0.06] p-1">
+            <div className="mx-1 grid grid-cols-2 gap-1 rounded-xl bg-white/6 p-1">
               <button
                 onClick={() => switchDataMode("demo")}
                 className={`rounded-lg px-2.5 py-2 text-[11px] font-bold transition ${
@@ -172,11 +182,17 @@ export function OfficerLayout({ children }: { children: React.ReactNode }) {
               </button>
               <button
                 onClick={() => switchDataMode("api")}
+                disabled={isDemoSession}
+                title={
+                  isDemoSession
+                    ? "Demo sessions are intentionally isolated from API Mode."
+                    : undefined
+                }
                 className={`rounded-lg px-2.5 py-2 text-[11px] font-bold transition ${
                   dataMode === "api"
                     ? "bg-blue-600 text-white shadow"
                     : "text-slate-300 hover:text-white"
-                }`}
+                } disabled:cursor-not-allowed disabled:opacity-50`}
               >
                 API Mode
               </button>
@@ -186,14 +202,14 @@ export function OfficerLayout({ children }: { children: React.ReactNode }) {
               <div className="mt-3 space-y-2 px-1">
                 <button
                   onClick={() => setConfirmLoadDemoOpen(true)}
-                  className="flex min-h-[36px] w-full items-center justify-center gap-2 rounded-xl border border-blue-400/30 bg-blue-500/15 px-3 py-2 text-[11px] font-bold text-blue-100 transition hover:bg-blue-500/25"
+                  className="flex min-h-9 w-full items-center justify-center gap-2 rounded-xl border border-blue-400/30 bg-blue-500/15 px-3 py-2 text-[11px] font-bold text-blue-100 transition hover:bg-blue-500/25"
                 >
                   <Database size={14} /> Load Demo Data
                 </button>
                 {hasDemoDataLoaded && (
                   <button
                     onClick={() => setConfirmResetDemoOpen(true)}
-                    className="flex min-h-[36px] w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-[11px] font-semibold text-slate-300 transition hover:bg-white/10 hover:text-white"
+                    className="flex min-h-9 w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-[11px] font-semibold text-slate-300 transition hover:bg-white/10 hover:text-white"
                   >
                     <RotateCcw size={13} /> Reset Demo Data
                   </button>
@@ -203,7 +219,7 @@ export function OfficerLayout({ children }: { children: React.ReactNode }) {
           </div>
         </nav>
 
-        <div className="mx-4 mb-3 rounded-2xl border border-white/10 bg-white/[0.055] p-3.5">
+        <div className="mx-4 mb-3 rounded-2xl border border-white/10 bg-white/5.5 p-3.5">
           <div className="flex items-center gap-2">
             {dataMode === "demo" ? (
               <ShieldCheck size={15} className="shrink-0 text-blue-300" />
@@ -236,19 +252,19 @@ export function OfficerLayout({ children }: { children: React.ReactNode }) {
         </div>
 
         <div className="border-t border-white/10 p-4">
-          <div className="flex items-center gap-3 rounded-xl bg-white/[0.04] p-2.5">
+          <div className="flex items-center gap-3 rounded-xl bg-white/4 p-2.5">
             <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-blue-100 text-xs font-bold text-blue-800">
-              {DEMO_OFFICER_PROFILE.initials}
+              {officer.initials}
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
-                <p className="truncate text-xs font-semibold">{DEMO_OFFICER_PROFILE.name}</p>
+                <p className="truncate text-xs font-semibold">{officer.name}</p>
                 <span className="rounded bg-blue-500/30 px-1.5 py-0.5 text-[9px] font-bold uppercase text-blue-100">
-                  Demo ID
+                  {isDemoSession ? "Demo ID" : "Verified"}
                 </span>
               </div>
               <p className="mt-0.5 truncate text-[10px] text-slate-400">
-                {DEMO_OFFICER_PROFILE.role}
+                {officer.role}
               </p>
             </div>
           </div>
@@ -263,8 +279,8 @@ export function OfficerLayout({ children }: { children: React.ReactNode }) {
         />
       )}
 
-      <div className="min-h-screen lg:ml-[264px]">
-        <header className="sticky top-0 z-20 flex min-h-[72px] flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 bg-white/95 px-4 py-2 backdrop-blur-xl sm:px-7 lg:px-9">
+      <div className="min-h-screen lg:ml-66">
+        <header className="sticky top-0 z-20 flex min-h-18 flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 bg-white/95 px-4 py-2 backdrop-blur-xl sm:px-7 lg:px-9">
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               onClick={() => setSidebarOpen(true)}
@@ -327,7 +343,7 @@ export function OfficerLayout({ children }: { children: React.ReactNode }) {
             <button
               onClick={() => void refresh()}
               disabled={loadState === "loading"}
-              className="secondary-button h-10 min-h-[40px] px-3"
+              className="secondary-button h-10 min-h-10 px-3"
               aria-label="Refresh workspace data"
             >
               <RefreshCw size={14} className={loadState === "loading" ? "animate-spin" : ""} />
@@ -342,7 +358,7 @@ export function OfficerLayout({ children }: { children: React.ReactNode }) {
             >
               <Bell size={18} />
               {notifications.length > 0 && (
-                <span className="absolute -right-1 -top-1 grid h-4 min-w-[16px] place-items-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white ring-2 ring-white">
+                <span className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white ring-2 ring-white">
                   {notifications.length}
                 </span>
               )}
@@ -350,17 +366,26 @@ export function OfficerLayout({ children }: { children: React.ReactNode }) {
 
             <div className="hidden items-center gap-2 border-l border-slate-200 pl-3 sm:flex">
               <div className="grid h-8 w-8 place-items-center rounded-full bg-slate-900 text-[10px] font-bold text-white">
-                {DEMO_OFFICER_PROFILE.initials}
+                {officer.initials}
               </div>
               <div className="hidden text-left xl:block">
                 <p className="text-[11px] font-bold leading-none text-slate-800">
-                  {DEMO_OFFICER_PROFILE.name}
+                  {officer.name}
                 </p>
                 <p className="mt-0.5 text-[10px] leading-none text-slate-400">
-                  Demo Profile
+                  {isDemoSession ? "Demo Profile" : "Officer Session"}
                 </p>
               </div>
             </div>
+
+            <button
+              onClick={onLogout}
+              className="icon-button"
+              aria-label="Log out"
+              title="Log out"
+            >
+              <LogOut size={18} />
+            </button>
 
             {noticeOpen && (
               <div
