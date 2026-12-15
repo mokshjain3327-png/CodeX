@@ -1,0 +1,122 @@
+{
+  "application": {
+    "name": "Scheme Sahayak",
+    "developer": "Team CodeX",
+    "purpose": "Simplify access to government welfare schemes and improve application processing.",
+    "supported_languages": [
+      "English",
+      "Hindi",
+      "Marathi",
+      "Hinglish"
+    ],
+    "portals": {
+      "citizen": {
+        "purpose": "Discover schemes and manage welfare applications",
+        "features": [
+          "Scheme discovery",
+          "Eligibility guidance",
+          "Document submission",
+          "Application tracking",
+          "Rejection guidance"
+        ]
+      },
+      "officer": {
+        "purpose": "Review and manage welfare applications",
+        "features": [
+          "Application dashboard",
+          "Application review",
+          "Approval and return decisions",
+          "Root cause analysis",
+          "Delayed application monitoring",
+          "Audit history"
+        ]
+      }
+    }
+  },
+  "schemes": [
+    {
+      "id": "PM_KISAN",
+      "name": "PM-KISAN",
+      "description": "Income support scheme for eligible landholding farmer families.",
+      "official_source": "https://pmkisan.gov.in/",
+      "topics": [
+        "Farmer eligibility",
+        "Land records",
+        "Bank account details",
+        "Identity verification",
+        "Exclusion criteria"
+      ],
+      "instruction": "Check current official eligibility rules before confirming eligibility."
+    },
+    {
+      "id": "POST_MATRIC_SC",
+      "name": "Post-Matric SC Scholarship",
+      "description": "Educational financial assistance for eligible Scheduled Caste students pursuing post-matric education.",
+      "official_source": "https://socialjustice.gov.in/",
+      "topics": [
+        "Educational qualification",
+        "Income certificate",
+        "Caste certificate",
+        "Institute verification",
+        "Scholarship eligibility"
+      ],
+      "instruction": "Requirements may vary by state and applicable scheme guidelines."
+    }
+  ],
+  "verification": {
+    "aadhaar": {
+      "purpose": "Identity verification assistance",
+      "limitations": [
+        "Never request full Aadhaar numbers or OTPs in chat",
+        "OCR does not establish official Aadhaar authenticity",
+        "Official authentication requires authorized verification"
+      ]
+    },
+    "documents": {
+      "purpose": "Assist with document requirements and mismatch explanations",
+      "possible_checks": [
+        "Missing documents",
+        "Name mismatch",
+        "Unreadable documents",
+        "Incorrect document format",
+        "Inconsistent information"
+      ],
+      "limitations": [
+        "AI extraction is not proof of authenticity",
+        "Final verification requires authorized backend checks or officer review"
+      ]
+    }
+  },
+  "application_statuses": {
+    "Pending": "Application is awaiting processing or review.",
+    "Returned": "Application requires correction or additional information.",
+    "Verified": "A verification step has been completed.",
+    "Completed": "Application processing has been marked complete.",
+    "Delayed": "Application has exceeded an expected processing period."
+  },
+  "return_reasons": {
+    "INCOME_CERT_FORMAT": "Income certificate format requires correction.",
+    "BANK_IFSC_INACTIVE": "Bank IFSC details require verification.",
+    "AADHAAR_NAME_MISMATCH": "Identity details do not match application details.",
+    "INSTITUTE_BONAFIDE_PENDING": "Institute bonafide verification is pending.",
+    "LAND_RECORD_INCOMPLETE": "Land record information is incomplete.",
+    "ATTENDANCE_BELOW_THRESHOLD": "Attendance requires review against applicable rules."
+  },
+  "security": {
+    "never_request": [
+      "Passwords",
+      "OTP",
+      "Full Aadhaar numbers",
+      "Bank account numbers",
+      "API keys"
+    ],
+    "rules": [
+      "Never invent application records",
+      "Never guarantee scheme approval",
+      "Never claim official document verification without evidence",
+      "Never expose another citizen's information",
+      "Use official sources for scheme eligibility",
+      "Clearly distinguish guidance from verified backend results"
+    ]
+  }
+}
